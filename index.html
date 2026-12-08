@@ -1,0 +1,1197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rokori Web — Studio</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%233b45ff'/%3E%3Ctext x='32' y='46' font-family='Arial Black,Arial' font-size='40' font-weight='900' fill='white' text-anchor='middle'%3ER%3C/text%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#08090c; --panel:#101217; --panel-2:#15181f; --panel-3:#1b1f27;
+  --line:#232833; --line-soft:#1a1e26;
+  --txt:#e7e9ee; --dim:#8a91a0; --dimmer:#5d6472;
+  --accent:#3b45ff; --accent-2:#6c76ff; --accent-soft:rgba(59,69,255,.16);
+  --ok:#39d98a; --warn:#ffb020; --err:#ff4d5e;
+  --r:8px; --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;background:var(--bg);color:var(--txt);font:13px/1.45 var(--sans);
+  overflow:hidden;-webkit-font-smoothing:antialiased;
+}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:#262c38;border-radius:6px;border:2px solid var(--panel)}
+::-webkit-scrollbar-thumb:hover{background:#333b4a}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ---------- wordmark ---------- */
+.mark{
+  display:inline-flex;align-items:center;font-weight:900;letter-spacing:-.02em;
+  text-transform:uppercase;line-height:1;color:#fff;
+}
+.mark .o{
+  display:inline-block;position:relative;width:.74em;height:.74em;background:#fff;
+  border-radius:.06em;margin:0 .045em;transform:translateY(-.02em);
+}
+.mark .o::after{
+  content:"";position:absolute;inset:30%;background:currentColor;border-radius:.03em;
+}
+.mark.inv .o{background:#fff}
+.mark .dot{color:var(--accent-2)}
+
+/* ---------- boot ---------- */
+#boot{
+  position:fixed;inset:0;z-index:100;background:#05060a;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;
+  transition:opacity .5s ease, visibility .5s;
+}
+#boot.gone{opacity:0;visibility:hidden}
+#boot .glyph{
+  width:64px;height:64px;border-radius:16px;background:var(--accent);
+  display:grid;place-items:center;font-weight:900;font-size:34px;color:#fff;
+  box-shadow:0 0 60px rgba(59,69,255,.45);
+}
+#boot h1{font-size:30px;margin:0;letter-spacing:.16em}
+#boot .sub{color:var(--dimmer);font:11px/1 var(--mono);letter-spacing:.18em;text-transform:uppercase}
+#boot .bar{width:min(420px,72vw);height:4px;border-radius:99px;background:#171b24;overflow:hidden}
+#boot .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent-2));transition:width .25s}
+#boot .status{font:11px/1.5 var(--mono);color:var(--dim);height:16px}
+#boot .log{
+  width:min(560px,80vw);max-height:112px;overflow:hidden;font:10.5px/1.6 var(--mono);
+  color:#4a5262;text-align:left;
+}
+#boot .log b{color:#7a8394;font-weight:400}
+#boot .skip{
+  font:11px var(--mono);color:var(--dimmer);border:1px solid var(--line);
+  padding:6px 14px;border-radius:99px;letter-spacing:.1em;
+}
+#boot .skip:hover{color:#fff;border-color:var(--accent)}
+
+/* ---------- shell ---------- */
+#app{height:100%;display:grid;grid-template-rows:auto auto 1fr auto;opacity:0;transition:opacity .4s}
+#app.on{opacity:1}
+
+.titlebar{
+  display:flex;align-items:center;gap:10px;padding:0 12px;height:44px;
+  background:linear-gradient(180deg,#0d0f14,#0a0c10);border-bottom:1px solid var(--line);
+}
+.logo{display:flex;align-items:center;gap:9px;padding-right:12px;border-right:1px solid var(--line-soft);height:24px}
+.logo .glyph{width:24px;height:24px;border-radius:7px;background:var(--accent);display:grid;place-items:center;font-weight:900;font-size:14px;color:#fff}
+.logo .mark{font-size:14px}
+.logo .tag{font:10px var(--mono);color:var(--dimmer);letter-spacing:.14em;border:1px solid var(--line);padding:2px 6px;border-radius:5px}
+.menus{display:flex;gap:2px}
+.menus button{padding:5px 9px;border-radius:6px;color:var(--dim);font-size:12.5px}
+.menus button:hover,.menus button.open{background:var(--panel-3);color:#fff}
+.spacer{flex:1}
+.user{
+  display:flex;align-items:center;gap:8px;padding:4px 10px 4px 4px;border-radius:99px;
+  background:var(--panel-2);border:1px solid var(--line);font-size:12px;
+}
+.user .av{width:22px;height:22px;border-radius:99px;background:linear-gradient(135deg,#3b45ff,#8b2bff);display:grid;place-items:center;font-size:10px;font-weight:800}
+.user:hover{border-color:var(--accent)}
+
+/* dropdowns */
+.dropdown{
+  position:absolute;top:44px;z-index:60;min-width:216px;background:var(--panel-2);
+  border:1px solid var(--line);border-radius:10px;padding:5px;display:none;
+  box-shadow:0 24px 60px rgba(0,0,0,.6);
+}
+.dropdown.on{display:block}
+.dropdown button{
+  display:flex;width:100%;align-items:center;justify-content:space-between;gap:20px;
+  padding:7px 10px;border-radius:6px;font-size:12.5px;color:#cfd4de;text-align:left;
+}
+.dropdown button:hover{background:var(--accent);color:#fff}
+.dropdown button span{font:10.5px var(--mono);color:var(--dimmer)}
+.dropdown button:hover span{color:rgba(255,255,255,.75)}
+.dropdown hr{border:0;border-top:1px solid var(--line-soft);margin:5px 6px}
+
+/* toolbar */
+.toolbar{
+  display:flex;align-items:center;gap:4px;padding:6px 10px;height:42px;
+  background:var(--panel);border-bottom:1px solid var(--line);
+}
+.tool{
+  min-width:30px;height:28px;padding:0 9px;border-radius:6px;display:grid;place-items:center;
+  color:#aeb5c2;border:1px solid transparent;font-size:12px;gap:6px;
+}
+.tool:hover{background:var(--panel-3);color:#fff}
+.tool.active{background:var(--accent-soft);color:#c3c9ff;border-color:rgba(59,69,255,.45)}
+.tool svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.sep{width:1px;height:20px;background:var(--line);margin:0 5px}
+.play{
+  display:flex;align-items:center;gap:7px;height:28px;padding:0 14px;border-radius:7px;
+  background:var(--accent);color:#fff;font-size:12.5px;font-weight:600;
+}
+.play:hover{background:var(--accent-2)}
+.play.playing{background:var(--err)}
+.chip{
+  height:28px;padding:0 10px;border-radius:7px;border:1px solid var(--line);
+  color:var(--dim);font:11px var(--mono);display:grid;place-items:center;letter-spacing:.06em;
+}
+
+/* main */
+.main{display:grid;grid-template-columns:238px 1fr 282px;min-height:0;background:var(--bg)}
+.panel{display:flex;flex-direction:column;min-height:0;background:var(--panel);overflow:hidden}
+.panel.left{border-right:1px solid var(--line)}
+.panel.right{border-left:1px solid var(--line)}
+.phead{
+  display:flex;align-items:center;gap:6px;height:31px;padding:0 6px 0 11px;
+  border-bottom:1px solid var(--line-soft);background:var(--panel-2);
+  font:10.5px var(--mono);letter-spacing:.13em;text-transform:uppercase;color:var(--dim);
+  flex:none;
+}
+.phead .spacer{flex:1}
+.iconbtn{width:22px;height:22px;border-radius:5px;display:grid;place-items:center;color:var(--dim);font-size:13px}
+.iconbtn:hover{background:var(--panel-3);color:#fff}
+.search{margin:7px 8px;display:flex;align-items:center;gap:6px;background:var(--panel-2);border:1px solid var(--line);border-radius:6px;padding:0 8px;flex:none}
+.search input{background:none;border:0;outline:0;padding:5px 0;width:100%;font-size:12px}
+.search input::placeholder{color:var(--dimmer)}
+
+.tree{overflow:auto;padding:4px 0 20px;flex:1}
+.node{
+  display:flex;align-items:center;gap:5px;padding:3px 8px 3px 6px;font-size:12.3px;
+  color:#c3c9d4;cursor:default;white-space:nowrap;user-select:none;
+}
+.node:hover{background:var(--panel-2)}
+.node.sel{background:var(--accent);color:#fff}
+.node .caret{width:12px;text-align:center;color:var(--dimmer);font-size:9px}
+.node.sel .caret{color:rgba(255,255,255,.7)}
+.node .ico{width:13px;height:13px;border-radius:3px;flex:none;background:#4a5162}
+.node.sel .ico{background:#fff}
+.node .ico.svc{background:none;border:1px solid #596173;border-radius:2px}
+.node .nm{overflow:hidden;text-overflow:ellipsis}
+.kids{margin-left:11px;border-left:1px solid var(--line-soft)}
+.hidden{display:none!important}
+
+/* viewport */
+.viewport{position:relative;min-width:0;background:#0a0d13;overflow:hidden}
+#cv{display:block;width:100%;height:100%;cursor:crosshair}
+.vtabs{
+  position:absolute;top:0;left:0;right:0;height:29px;display:flex;align-items:flex-end;gap:2px;
+  padding:0 8px;background:linear-gradient(180deg,rgba(8,9,12,.9),rgba(8,9,12,0));z-index:5;
+}
+.vtab{
+  padding:4px 12px;font-size:11.5px;color:var(--dim);border-radius:6px 6px 0 0;
+  border:1px solid transparent;border-bottom:0;display:flex;align-items:center;gap:6px;
+}
+.vtab.on{background:var(--panel);border-color:var(--line);color:#dfe3ea}
+.vtab .dot{width:5px;height:5px;border-radius:99px;background:var(--accent-2)}
+.vhud{
+  position:absolute;left:10px;bottom:10px;display:flex;gap:6px;z-index:5;flex-wrap:wrap;max-width:70%;
+}
+.vhud .pill{
+  font:10.5px var(--mono);color:#9aa2b1;background:rgba(10,12,17,.78);border:1px solid var(--line);
+  padding:4px 9px;border-radius:6px;backdrop-filter:blur(6px);
+}
+.vhud .pill b{color:#dfe3ea;font-weight:600}
+.playbadge{
+  position:absolute;top:36px;left:50%;transform:translateX(-50%);z-index:6;
+  background:rgba(255,77,94,.14);border:1px solid rgba(255,77,94,.5);color:#ffb7be;
+  font:10.5px var(--mono);letter-spacing:.16em;padding:4px 12px;border-radius:99px;display:none;
+}
+.playbadge.on{display:block}
+
+/* properties */
+.props{overflow:auto;padding-bottom:24px}
+.grp{padding:8px 10px 4px;font:10px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--dimmer)}
+.row{display:grid;grid-template-columns:88px 1fr;align-items:center;gap:8px;padding:2.5px 10px}
+.row > label{font-size:11.5px;color:var(--dim);overflow:hidden;text-overflow:ellipsis}
+.row input[type=text],.row input[type=number],.row select{
+  width:100%;background:var(--panel-2);border:1px solid var(--line);border-radius:5px;
+  padding:4px 7px;font-size:11.5px;outline:0;font-family:var(--mono);
+}
+.row input:focus,.row select:focus{border-color:var(--accent);background:#141824}
+.row input[type=color]{width:100%;height:24px;background:none;border:1px solid var(--line);border-radius:5px;padding:2px}
+.vec{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.vec input{text-align:center}
+.toggle{display:flex;align-items:center;gap:7px}
+.sw{width:30px;height:17px;border-radius:99px;background:#2a303c;position:relative;transition:.15s;flex:none}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:99px;background:#8b93a3;transition:.15s}
+.sw.on{background:var(--accent)}
+.sw.on::after{left:15px;background:#fff}
+.empty{padding:22px 14px;color:var(--dimmer);font-size:12px;text-align:center;line-height:1.7}
+.empty b{display:block;color:var(--dim);margin-bottom:4px}
+
+/* dock */
+.dock{height:186px;display:grid;grid-template-rows:auto 1fr;background:var(--panel);border-top:1px solid var(--line);min-height:0}
+.dtabs{display:flex;align-items:center;gap:2px;padding:0 8px;height:31px;border-bottom:1px solid var(--line-soft);background:var(--panel-2)}
+.dtab{padding:5px 11px;border-radius:6px;font-size:11.5px;color:var(--dim);display:flex;align-items:center;gap:7px}
+.dtab.on{background:var(--panel);color:#fff;box-shadow:inset 0 -2px 0 var(--accent)}
+.dtab .badge{font:9.5px var(--mono);background:#2a303c;color:#aeb5c2;padding:1px 5px;border-radius:99px}
+.dtab.on .badge{background:var(--accent);color:#fff}
+.dbody{min-height:0;overflow:hidden;display:none}
+.dbody.on{display:block}
+
+#out{height:100%;overflow:auto;font:11.5px/1.65 var(--mono);padding:6px 0 14px}
+.oline{display:flex;gap:9px;padding:1px 12px;white-space:pre-wrap;word-break:break-word}
+.oline .t{color:#4d5464;flex:none}
+.oline .lv{flex:none;width:44px;text-transform:uppercase;font-size:9.5px;letter-spacing:.08em;padding-top:2px}
+.oline.info .lv{color:#5b93ff}
+.oline.ok .lv{color:var(--ok)}
+.oline.warn .lv{color:var(--warn)}
+.oline.err .lv{color:var(--err)}
+.oline.err{background:rgba(255,77,94,.06)}
+.oline.ok .m{color:#b9f0d3}
+
+.code{position:relative;height:100%}
+.code pre,.code textarea{
+  position:absolute;inset:0;margin:0;padding:10px 14px;font:12px/1.62 var(--mono);
+  white-space:pre;overflow:auto;tab-size:2;border:0;
+}
+.code pre{color:#c9d1e0;pointer-events:none}
+.code textarea{background:transparent;color:transparent;caret-color:#fff;outline:0;resize:none}
+.code textarea::selection{background:rgba(59,69,255,.35)}
+.k{color:#ff7ab2}.s{color:#9ae08a}.c{color:#5c6474;font-style:italic}.n{color:#ffb86c}.f{color:#6cc4ff}.b{color:#c792ea}
+
+/* status */
+.status{
+  height:25px;display:flex;align-items:center;gap:14px;padding:0 12px;
+  background:var(--panel-2);border-top:1px solid var(--line);
+  font:10.5px var(--mono);color:var(--dimmer);letter-spacing:.05em;
+}
+.status b{color:var(--dim);font-weight:500}
+.status .ok{color:var(--ok)}
+.status .spacer{flex:1}
+.status .accent{color:var(--accent-2)}
+
+/* toast */
+#toasts{position:fixed;right:16px;bottom:44px;z-index:90;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+.toast{
+  background:var(--panel-3);border:1px solid var(--line);border-left:3px solid var(--accent);
+  padding:9px 13px;border-radius:8px;font-size:12px;box-shadow:0 18px 44px rgba(0,0,0,.5);
+  animation:tin .2s ease;
+}
+@keyframes tin{from{opacity:0;transform:translateY(8px)}}
+.toast.err{border-left-color:var(--err)}
+
+@media (max-width:900px){
+  .main{grid-template-columns:0 1fr 0}
+  .panel.left,.panel.right{position:absolute;top:86px;bottom:211px;width:250px;z-index:40;transform:translateX(-105%);transition:.22s;box-shadow:0 0 40px #000}
+  .panel.right{right:0;transform:translateX(105%)}
+  .panel.open{transform:none}
+  .menus{display:none}
+  .dock{height:150px}
+  .status{display:none}
+}
+</style>
+</head>
+<body>
+
+<div id="boot">
+  <div class="glyph">R</div>
+  <h1 class="mark">R<span class="o"></span>K<span class="dot">O</span>RI</h1>
+  <div class="sub">web studio · wasm32</div>
+  <div class="bar"><i id="bootBar"></i></div>
+  <div class="status" id="bootStatus">requesting adapter…</div>
+  <div class="log" id="bootLog"></div>
+  <button class="skip" id="bootSkip">SKIP</button>
+</div>
+
+<div id="app">
+  <div class="titlebar">
+    <div class="logo">
+      <div class="glyph">R</div>
+      <span class="mark" style="font-size:14px">R<span class="o"></span>KORI</span>
+      <span class="tag">WEB</span>
+    </div>
+    <div class="menus" id="menus">
+      <button data-menu="file">File</button>
+      <button data-menu="edit">Edit</button>
+      <button data-menu="view">View</button>
+      <button data-menu="model">Model</button>
+      <button data-menu="test">Test</button>
+      <button data-menu="help">Help</button>
+    </div>
+    <div class="spacer"></div>
+    <button class="chip" id="btnDebug">Debug</button>
+    <button class="user" id="btnUser"><span class="av">RV</span> rvdev</button>
+  </div>
+
+  <div class="toolbar">
+    <button class="tool active" data-tool="select" title="Select (Q)">
+      <svg viewBox="0 0 24 24"><path d="M5 3l14 8-6 1.6L10 20z"/></svg>
+    </button>
+    <button class="tool" data-tool="move" title="Move (W)">
+      <svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg>
+    </button>
+    <button class="tool" data-tool="scale" title="Scale (E)">
+      <svg viewBox="0 0 24 24"><rect x="4" y="4" width="10" height="10" rx="1"/><path d="M14 14h6v6h-6z"/><path d="M14 4h6v6"/></svg>
+    </button>
+    <div class="sep"></div>
+    <button class="tool" id="btnBlock" title="Insert block">
+      <svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/></svg>
+    </button>
+    <button class="tool" id="btnSphere" title="Insert sphere">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M4 12h16"/></svg>
+    </button>
+    <button class="tool" id="btnSpawn" title="Insert spawn">
+      <svg viewBox="0 0 24 24"><path d="M4 16l8-9 8 9"/><path d="M8 20h8"/></svg>
+    </button>
+    <div class="sep"></div>
+    <button class="tool" id="btnDup" title="Duplicate (Ctrl+D)">
+      <svg viewBox="0 0 24 24"><rect x="4" y="4" width="12" height="12" rx="1.5"/><path d="M9 20h9a2 2 0 002-2V9"/></svg>
+    </button>
+    <button class="tool" id="btnDel" title="Delete (Del)">
+      <svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>
+    </button>
+    <button class="tool" id="btnUndo" title="Undo (Ctrl+Z)">
+      <svg viewBox="0 0 24 24"><path d="M9 5L4 10l5 5"/><path d="M4 10h9a6 6 0 010 12h-3"/></svg>
+    </button>
+    <div class="sep"></div>
+    <button class="chip" id="btnSnap">SNAP 1</button>
+    <button class="chip" id="btnSpace">WORLD</button>
+    <div class="spacer"></div>
+    <button class="play" id="btnPlay">▶ Play</button>
+  </div>
+
+  <div class="main">
+    <div class="panel left" id="panelLeft">
+      <div class="phead">Explorer<span class="spacer"></span>
+        <button class="iconbtn" id="btnAddSvc" title="Insert object">＋</button>
+      </div>
+      <div class="search">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#5d6472" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+        <input id="treeSearch" placeholder="Filter workspace…">
+      </div>
+      <div class="tree" id="tree"></div>
+    </div>
+
+    <div class="viewport" id="viewport">
+      <div class="vtabs">
+        <div class="vtab on"><span class="dot"></span>Baseplate.rbxl</div>
+        <div class="vtab">Playtest</div>
+      </div>
+      <div class="playbadge" id="playBadge">PLAYTESTING · SERVER + CLIENT</div>
+      <canvas id="cv"></canvas>
+      <div class="vhud">
+        <div class="pill">CAM <b id="hudCam">0, 14, 46</b></div>
+        <div class="pill">PARTS <b id="hudParts">0</b></div>
+        <div class="pill">RMB orbit · WASD fly · wheel zoom</div>
+      </div>
+    </div>
+
+    <div class="panel right" id="panelRight">
+      <div class="phead">Properties</div>
+      <div class="props" id="props"></div>
+    </div>
+  </div>
+
+  <div class="dock">
+    <div class="dtabs">
+      <button class="dtab on" data-dock="out">Output <span class="badge" id="outCount">0</span></button>
+      <button class="dtab" data-dock="code">Script · ServerScriptService</button>
+      <div class="spacer" style="flex:1"></div>
+      <button class="iconbtn" id="btnClearOut" title="Clear output">⌫</button>
+    </div>
+    <div class="dbody on" id="dockOut"><div id="out"></div></div>
+    <div class="dbody" id="dockCode">
+      <div class="code">
+        <pre id="codeHl" aria-hidden="true"></pre>
+        <textarea id="codeTa" spellcheck="false"></textarea>
+      </div>
+    </div>
+  </div>
+
+  <div class="status">
+    <span class="ok">● luau 0.6xx</span>
+    <span>renderer <b>webgl2</b></span>
+    <span>fps <b id="stFps">60</b></span>
+    <span>verts <b id="stVerts">0</b></span>
+    <span class="spacer"></span>
+    <span id="stSel">nothing selected</span>
+    <span class="accent">rokori web 0.10.0</span>
+  </div>
+</div>
+
+<div id="toasts"></div>
+
+<script>
+/* ============================================================
+   Rokori Web — single-file studio
+   ============================================================ */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const rnd = (a, b) => a + Math.random() * (b - a);
+
+/* ---------- boot sequence ---------- */
+const bootLines = [
+  'rokori-web 0.10.0 (wasm32-unknown-unknown)',
+  'wgpu-hal/gles · canvas context: WebGL2RenderingContext ✓',
+  'adapter: ANGLE (Apple, Metal) · max texture 16384',
+  'mounting /assets/baseplate.rbxm',
+  'studio content: characters, fonts, materials (61.4 MB)',
+  'Luau VM initialised · CoreScripts queued',
+  'loading plugin host · 3 built-in plugins',
+];
+const bootLog = $('#bootLog'), bootBar = $('#bootBar'), bootStatus = $('#bootStatus');
+let bootP = 0, bootDone = false;
+const statuses = ['requesting adapter…', 'compiling shaders…', 'downloading assets…', 'wiring data model…', 'starting Luau VM…', 'ready'];
+const bootTimer = setInterval(() => {
+  if (bootDone) return;
+  bootP = Math.min(100, bootP + rnd(4, 13));
+  bootBar.style.width = bootP + '%';
+  bootStatus.textContent = statuses[Math.min(statuses.length - 1, Math.floor(bootP / 20))];
+  if (bootP > 8 && bootLines.length) {
+    const l = bootLines.shift();
+    bootLog.innerHTML = `<div><b>›</b> ${l}</div>` + bootLog.innerHTML;
+    if (bootLog.children.length > 5) bootLog.lastChild.remove();
+  }
+  if (bootP >= 100) finishBoot();
+}, 190);
+function finishBoot() {
+  if (bootDone) return;
+  bootDone = true; clearInterval(bootTimer);
+  bootBar.style.width = '100%';
+  bootStatus.textContent = 'ready';
+  setTimeout(() => {
+    $('#boot').classList.add('gone');
+    $('#app').classList.add('on');
+    log('ok', 'Rokori Web ready · engine rk-0.10.0 (wasm32)');
+    log('info', 'Loaded Baseplate.rbxl — 6 instances, 0 warnings');
+    render();
+  }, 420);
+}
+$('#bootSkip').onclick = finishBoot;
+
+/* ---------- logging ---------- */
+let outCount = 0;
+function log(level, msg) {
+  const row = document.createElement('div');
+  row.className = 'oline ' + level;
+  const t = new Date().toLocaleTimeString('en-GB', { hour12: false });
+  row.innerHTML = `<span class="t">${t}</span><span class="lv">${level}</span><span class="m"></span>`;
+  row.querySelector('.m').textContent = msg;
+  const out = $('#out');
+  out.appendChild(row);
+  out.scrollTop = out.scrollHeight;
+  outCount++;
+  $('#outCount').textContent = outCount;
+}
+$('#btnClearOut').onclick = () => { $('#out').innerHTML = ''; outCount = 0; $('#outCount').textContent = '0'; };
+
+function toast(msg, err) {
+  const el = document.createElement('div');
+  el.className = 'toast' + (err ? ' err' : '');
+  el.textContent = msg;
+  $('#toasts').appendChild(el);
+  setTimeout(() => el.remove(), 2600);
+}
+
+/* ---------- data model ---------- */
+const PALETTE = ['#9aa4b8', '#7f8ca8', '#c2703f', '#4f7a5a', '#8a5f9e', '#c9a227', '#4a6fa5'];
+const state = {
+  parts: [], selected: null, tool: 'select', snap: 1, space: 'world',
+  playing: false, undo: [], filter: ''
+};
+let uid = 1;
+
+function addPart(o = {}) {
+  const p = {
+    id: uid++, name: o.name || 'Part', cls: o.cls || 'Part',
+    pos: o.pos || [0, 4, 0], size: o.size || [4, 4, 4],
+    rot: o.rot || [0, 0, 0], color: o.color || PALETTE[(uid * 3) % PALETTE.length],
+    anchored: o.anchored ?? true, transparency: o.transparency ?? 0,
+    canCollide: o.canCollide ?? true, material: o.material || 'SmoothPlastic',
+    shape: o.shape || 'block'
+  };
+  state.parts.push(p);
+  return p;
+}
+
+// sample scene
+addPart({ name: 'Baseplate', pos: [0, -0.5, 0], size: [220, 1, 220], color: '#6b7280', material: 'Grass' });
+addPart({ name: 'SpawnLocation', cls: 'SpawnLocation', pos: [0, 0.3, 8], size: [10, 0.6, 10], color: '#3b45ff', material: 'Neon' });
+addPart({ name: 'Tower_A', pos: [-22, 8, -14], size: [8, 16, 8], color: '#9aa4b8' });
+addPart({ name: 'Tower_B', pos: [24, 12, -22], size: [10, 24, 10], color: '#8a5f9e' });
+addPart({ name: 'Arch', pos: [0, 6, -30], size: [26, 2, 3], color: '#c2703f' });
+addPart({ name: 'Crate', pos: [12, 2, 6], size: [4, 4, 4], color: '#c9a227' });
+addPart({ name: 'Platform', pos: [0, 3, 20], size: [30, 1, 14], color: '#4a6fa5' });
+
+/* ---------- camera ---------- */
+const cam = { pos: [0, 14, 46], yaw: 0, pitch: 0.22, fov: 68 };
+
+/* ---------- canvas ---------- */
+const cv = $('#cv'), ctx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+function resize() {
+  const r = cv.parentElement.getBoundingClientRect();
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = r.width; H = r.height;
+  cv.width = Math.max(1, W * DPR); cv.height = Math.max(1, H * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+new ResizeObserver(resize).observe($('#viewport'));
+
+function project(p) {
+  const dx = p[0] - cam.pos[0], dy = p[1] - cam.pos[1], dz = p[2] - cam.pos[2];
+  const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+  const x1 = dx * cy - dz * sy;
+  const z1 = dx * sy + dz * cy;
+  const d0 = -z1;
+  const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  const depth = d0 * cp + dy * sp;
+  if (depth < 0.35) return null;
+  const y2 = dy * cp - d0 * sp;
+  const f = (H / 2) / Math.tan((cam.fov * Math.PI / 180) / 2);
+  return { x: W / 2 + (x1 * f) / depth, y: H / 2 - (y2 * f) / depth, d: depth, s: f / depth };
+}
+function forward() {
+  const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  return [sy * cp, -sp, cy * cp];
+}
+
+/* ---------- geometry ---------- */
+const SIGNS = [[-1,-1,-1],[1,-1,-1],[1,-1,1],[-1,-1,1],[-1,1,-1],[1,1,-1],[1,1,1],[-1,1,1]];
+const FACES = [[0,1,2,3],[4,5,6,7],[0,1,5,4],[3,2,6,7],[0,3,7,4],[1,2,6,5]];
+const NORM = [[0,-1,0],[0,1,0],[0,0,-1],[0,0,1],[-1,0,0],[1,0,0]];
+
+function rot3(v, r) {
+  const [rx, ry, rz] = r.map(d => d * Math.PI / 180);
+  let [x, y, z] = v;
+  let t = y * Math.cos(rx) - z * Math.sin(rx); z = y * Math.sin(rx) + z * Math.cos(rx); y = t;
+  t = x * Math.cos(ry) + z * Math.sin(ry); z = -x * Math.sin(ry) + z * Math.cos(ry); x = t;
+  t = x * Math.cos(rz) - y * Math.sin(rz); y = x * Math.sin(rz) + y * Math.cos(rz); x = t;
+  return [x, y, z];
+}
+function corners(p) {
+  const out = [];
+  for (const s of SIGNS) {
+    const local = [s[0] * p.size[0] / 2, s[1] * p.size[1] / 2, s[2] * p.size[2] / 2];
+    const w = rot3(local, p.rot);
+    out.push([p.pos[0] + w[0], p.pos[1] + w[1], p.pos[2] + w[2]]);
+  }
+  return out;
+}
+function shade(hex, k) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = clamp(((n >> 16) & 255) * k, 0, 255) | 0;
+  const g = clamp(((n >> 8) & 255) * k, 0, 255) | 0;
+  const b = clamp((n & 255) * k, 0, 255) | 0;
+  return `rgb(${r},${g},${b})`;
+}
+const LIGHT = (() => { const v = [-0.42, 0.82, 0.38], m = Math.hypot(...v); return v.map(x => x / m); })();
+
+/* ---------- render ---------- */
+let frames = 0, fpsT = performance.now(), verts = 0;
+function drawGrid() {
+  const step = 8, ext = 160;
+  ctx.lineWidth = 1;
+  for (let i = -ext; i <= ext; i += step) {
+    const major = i % 40 === 0;
+    ctx.strokeStyle = major ? 'rgba(120,140,190,.24)' : 'rgba(90,105,140,.13)';
+    for (const axis of [0, 2]) {
+      for (let s = -ext; s < ext; s += step) {
+        const a = axis === 0 ? [i, 0, s] : [s, 0, i];
+        const b = axis === 0 ? [i, 0, s + step] : [s + step, 0, i];
+        const pa = project(a), pb = project(b);
+        if (!pa || !pb) continue;
+        if (pa.x < -400 || pa.x > W + 400 || pb.x < -400 || pb.x > W + 400) continue;
+        ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y); ctx.stroke();
+      }
+    }
+  }
+}
+
+function render() {
+  if (!W || !H) { resize(); }
+  verts = 0;
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#0d1220'); g.addColorStop(.55, '#0a0e17'); g.addColorStop(1, '#07090e');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  drawGrid();
+
+  const list = [];
+  for (const p of state.parts) {
+    const cs = corners(p);
+    const pr = cs.map(project);
+    if (pr.some(v => v === null)) {
+      if (pr.every(v => v === null)) continue;
+    }
+    const mid = pr.reduce((a, v) => a + (v ? v.d : 999), 0) / pr.length;
+    list.push({ p, pr, mid });
+  }
+  list.sort((a, b) => b.mid - a.mid);
+
+  for (const item of list) {
+    const { p, pr } = item;
+    const cs = corners(p);
+    const center = p.pos;
+    for (let fi = 0; fi < FACES.length; fi++) {
+      const idx = FACES[fi];
+      const nw = rot3(NORM[fi], p.rot);
+      const fc = [0, 0, 0];
+      for (const i of idx) { fc[0] += cs[i][0] / 4; fc[1] += cs[i][1] / 4; fc[2] += cs[i][2] / 4; }
+      const view = [cam.pos[0] - fc[0], cam.pos[1] - fc[1], cam.pos[2] - fc[2]];
+      if (nw[0] * view[0] + nw[1] * view[1] + nw[2] * view[2] <= 0) continue;
+      const pts = idx.map(i => pr[i]);
+      if (pts.some(v => !v)) continue;
+      const lit = 0.52 + 0.48 * Math.max(0, nw[0] * LIGHT[0] + nw[1] * LIGHT[1] + nw[2] * LIGHT[2]);
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.closePath();
+      ctx.globalAlpha = 1 - p.transparency;
+      ctx.fillStyle = p.material === 'Neon' ? shade(p.color, 1.35) : shade(p.color, lit);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = 'rgba(0,0,0,.22)'; ctx.lineWidth = 1; ctx.stroke();
+      verts += 4;
+    }
+    if (state.selected === p) {
+      ctx.strokeStyle = '#6c76ff'; ctx.lineWidth = 1.6;
+      const edges = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
+      for (const [a, b] of edges) {
+        const pa = pr[a], pb = pr[b];
+        if (!pa || !pb) continue;
+        ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y); ctx.stroke();
+      }
+      drawGizmo(p);
+    }
+  }
+
+  frames++;
+  if (performance.now() - fpsT > 500) {
+    $('#stFps').textContent = Math.round(frames / ((performance.now() - fpsT) / 1000));
+    $('#stVerts').textContent = verts;
+    frames = 0; fpsT = performance.now();
+    $('#hudParts').textContent = state.parts.length;
+    $('#hudCam').textContent = cam.pos.map(v => Math.round(v)).join(', ');
+  }
+  requestAnimationFrame(render);
+}
+
+function drawGizmo(p) {
+  if (state.tool === 'select') return;
+  const o = project(p.pos);
+  if (!o) return;
+  const axes = [[[1, 0, 0], '#ff4d5e'], [[0, 1, 0], '#39d98a'], [[0, 0, 1], '#5b93ff']];
+  for (const [ax, col] of axes) {
+    const end = project([p.pos[0] + ax[0] * 7, p.pos[1] + ax[1] * 7, p.pos[2] + ax[2] * 7]);
+    if (!end) continue;
+    ctx.strokeStyle = col; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(end.x, end.y); ctx.stroke();
+    ctx.fillStyle = col;
+    ctx.beginPath(); ctx.arc(end.x, end.y, 4, 0, 7); ctx.fill();
+  }
+}
+
+/* ---------- picking ---------- */
+function pick(mx, my) {
+  let best = null, bd = 1e9;
+  for (const p of state.parts) {
+    const c = project(p.pos);
+    if (!c) continue;
+    const rad = Math.max(6, (Math.max(...p.size) / 2) * c.s * 1.15);
+    const d = Math.hypot(c.x - mx, c.y - my);
+    if (d < rad && d < bd) { bd = d; best = p; }
+  }
+  return best;
+}
+function gizmoAxis(mx, my) {
+  const p = state.selected;
+  if (!p || state.tool === 'select') return null;
+  const o = project(p.pos);
+  if (!o) return null;
+  const axes = [[[1, 0, 0], 'x'], [[0, 1, 0], 'y'], [[0, 0, 1], 'z']];
+  for (const [ax, name] of axes) {
+    const end = project([p.pos[0] + ax[0] * 7, p.pos[1] + ax[1] * 7, p.pos[2] + ax[2] * 7]);
+    if (!end) continue;
+    const len = Math.hypot(end.x - o.x, end.y - o.y) || 1;
+    const t = clamp(((mx - o.x) * (end.x - o.x) + (my - o.y) * (end.y - o.y)) / (len * len), 0, 1.2);
+    const d = Math.hypot(o.x + (end.x - o.x) * t - mx, o.y + (end.y - o.y) * t - my);
+    if (d < 9) return { axis: ax, sx: end.x - o.x, sy: end.y - o.y, len };
+  }
+  return null;
+}
+
+/* ---------- interaction ---------- */
+let drag = null, orbit = null, pan = null, last = null, keys = {};
+cv.addEventListener('contextmenu', e => e.preventDefault());
+
+cv.addEventListener('pointerdown', e => {
+  cv.setPointerCapture(e.pointerId);
+  const r = cv.getBoundingClientRect();
+  const mx = e.clientX - r.left, my = e.clientY - r.top;
+  if (e.button === 2) { orbit = { x: mx, y: my }; return; }
+  if (e.button === 1 || (e.button === 0 && e.shiftKey)) { pan = { x: mx, y: my }; return; }
+  const ax = gizmoAxis(mx, my);
+  if (ax) { snapshot(); drag = { ax, start: [mx, my], pos: [...state.selected.pos] }; return; }
+  const hit = pick(mx, my);
+  select(hit);
+  if (!hit) orbit = { x: mx, y: my };
+});
+
+cv.addEventListener('pointermove', e => {
+  const r = cv.getBoundingClientRect();
+  const mx = e.clientX - r.left, my = e.clientY - r.top;
+  if (orbit) {
+    cam.yaw -= (mx - orbit.x) * 0.006;
+    cam.pitch = clamp(cam.pitch + (my - orbit.y) * 0.005, -1.35, 1.35);
+    orbit = { x: mx, y: my };
+  } else if (pan) {
+    const f = 0.05;
+    const right = [Math.cos(cam.yaw), 0, -Math.sin(cam.yaw)];
+    const fw = forward();
+    cam.pos[0] += (-right[0] * (mx - pan.x) + fw[0] * (my - pan.y)) * f;
+    cam.pos[1] += (fw[1] * (my - pan.y)) * f;
+    cam.pos[2] += (-right[2] * (mx - pan.x) + fw[2] * (my - pan.y)) * f;
+    pan = { x: mx, y: my };
+  } else if (drag && state.selected) {
+    const p = state.selected;
+    const unitsPerPx = 7 / drag.ax.len;
+    const delta = ((mx - drag.start[0]) * drag.ax.sx + (my - drag.start[1]) * drag.ax.sy) * unitsPerPx / 7;
+    p.pos = [
+      drag.pos[0] + drag.ax.axis[0] * delta,
+      drag.pos[1] + drag.ax.axis[1] * delta,
+      drag.pos[2] + drag.ax.axis[2] * delta
+    ].map(v => Math.round(v / state.snap) * state.snap);
+    syncProps();
+  }
+});
+
+cv.addEventListener('pointerup', () => { drag = null; orbit = null; pan = null; });
+cv.addEventListener('wheel', e => {
+  e.preventDefault();
+  const fw = forward();
+  const d = Math.sign(e.deltaY) * 2.4;
+  cam.pos = cam.pos.map((v, i) => v + fw[i] * d);
+}, { passive: false });
+
+addEventListener('keydown', e => {
+  keys[e.key.toLowerCase()] = true;
+  if (e.target.matches('input,textarea,select')) return;
+  const k = e.key.toLowerCase();
+  if (k === 'q') setTool('select');
+  if (k === 'w') setTool('move');
+  if (k === 'e') setTool('scale');
+  if (k === 'delete' || k === 'backspace') { e.preventDefault(); delSel(); }
+  if (e.ctrlKey && k === 'd') { e.preventDefault(); dupSel(); }
+  if (e.ctrlKey && k === 'z') { e.preventDefault(); undo(); }
+});
+addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+
+setInterval(() => {
+  const f = forward();
+  const right = [Math.cos(cam.yaw), 0, -Math.sin(cam.yaw)];
+  const sp = keys['shift'] ? 0.9 : 0.32;
+  let moved = false;
+  const move = (v) => { cam.pos = cam.pos.map((c, i) => c + v[i] * sp); moved = true; };
+  if (keys['w']) move(f);
+  if (keys['s']) move(f.map(v => -v));
+  if (keys['a']) move(right.map(v => -v));
+  if (keys['d']) move(right);
+  if (keys['q'] && !keys['control']) { /* q is also tool */ }
+  if (keys['e'] && !keys['control']) { }
+  if (moved) $('#hudCam').textContent = cam.pos.map(v => Math.round(v)).join(', ');
+}, 16);
+
+/* ---------- selection & ops ---------- */
+function select(p) {
+  state.selected = p;
+  renderTree();
+  renderProps();
+  $('#stSel').textContent = p ? `${p.name} · ${p.cls}` : 'nothing selected';
+  if (p) log('info', `Selected ${p.name} (${p.cls})`);
+}
+function snapshot() {
+  state.undo.push(JSON.stringify(state.parts));
+  if (state.undo.length > 40) state.undo.shift();
+}
+function undo() {
+  const s = state.undo.pop();
+  if (!s) return toast('Nothing to undo', true);
+  state.parts = JSON.parse(s);
+  state.selected = state.parts.find(p => p.id === (state.selected?.id)) || null;
+  renderTree(); renderProps();
+  log('warn', 'Undo');
+}
+function delSel() {
+  if (!state.selected) return;
+  snapshot();
+  const n = state.selected.name;
+  state.parts = state.parts.filter(p => p !== state.selected);
+  state.selected = null;
+  renderTree(); renderProps();
+  log('warn', `Destroyed ${n}`);
+}
+function dupSel() {
+  if (!state.selected) return;
+  snapshot();
+  const c = JSON.parse(JSON.stringify(state.selected));
+  c.id = uid++; c.name = state.selected.name.replace(/\d+$/, '') + '_copy';
+  c.pos = [c.pos[0] + 6, c.pos[1], c.pos[2] + 6];
+  state.parts.push(c);
+  state.selected = c;
+  renderTree(); renderProps();
+  log('info', `Duplicated as ${c.name}`);
+}
+$('#btnDel').onclick = delSel;
+$('#btnDup').onclick = dupSel;
+$('#btnUndo').onclick = undo;
+
+function insert(kind) {
+  snapshot();
+  const f = forward();
+  const pos = [cam.pos[0] + f[0] * 26, Math.max(2, cam.pos[1] + f[1] * 26), cam.pos[2] + f[2] * 26]
+    .map(v => Math.round(v / state.snap) * state.snap);
+  const p = kind === 'spawn'
+    ? addPart({ name: 'SpawnLocation', cls: 'SpawnLocation', pos: [pos[0], 0.3, pos[2]], size: [10, 0.6, 10], color: '#3b45ff', material: 'Neon' })
+    : addPart({ pos, size: kind === 'sphere' ? [5, 5, 5] : [4, 4, 4], shape: kind, name: kind === 'sphere' ? 'Sphere' : 'Part' });
+  state.selected = p;
+  renderTree(); renderProps();
+  log('info', `Inserted ${p.name} into Workspace`);
+}
+$('#btnBlock').onclick = () => insert('block');
+$('#btnSphere').onclick = () => insert('sphere');
+$('#btnSpawn').onclick = () => insert('spawn');
+
+/* ---------- tools ---------- */
+function setTool(t) {
+  state.tool = t;
+  $$('.tool[data-tool]').forEach(b => b.classList.toggle('active', b.dataset.tool === t));
+}
+$$('.tool[data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
+$('#btnSnap').onclick = () => {
+  state.snap = state.snap === 1 ? 4 : state.snap === 4 ? 0.5 : 1;
+  $('#btnSnap').textContent = 'SNAP ' + state.snap;
+  log('info', `Move snap: ${state.snap} studs`);
+};
+$('#btnSpace').onclick = () => {
+  state.space = state.space === 'world' ? 'local' : 'world';
+  $('#btnSpace').textContent = state.space.toUpperCase();
+};
+
+/* ---------- explorer ---------- */
+const SERVICES = [
+  { name: 'Workspace', svc: true, open: true },
+  { name: 'Players', svc: true },
+  { name: 'Lighting', svc: true },
+  { name: 'ReplicatedStorage', svc: true },
+  { name: 'ServerScriptService', svc: true },
+  { name: 'StarterGui', svc: true }
+];
+const openState = new Set(['Workspace']);
+
+function renderTree() {
+  const tree = $('#tree');
+  tree.innerHTML = '';
+  for (const s of SERVICES) {
+    const row = document.createElement('div');
+    row.className = 'node';
+    const isOpen = openState.has(s.name);
+    row.innerHTML = `<span class="caret">${isOpen ? '▾' : '▸'}</span><span class="ico svc"></span><span class="nm"></span>`;
+    row.querySelector('.nm').textContent = s.name;
+    row.onclick = () => { isOpen ? openState.delete(s.name) : openState.add(s.name); renderTree(); };
+    tree.appendChild(row);
+    if (s.name === 'Workspace' && isOpen) {
+      const kids = document.createElement('div');
+      kids.className = 'kids';
+      const q = state.filter.toLowerCase();
+      for (const p of state.parts) {
+        if (q && !p.name.toLowerCase().includes(q)) continue;
+        const n = document.createElement('div');
+        n.className = 'node' + (state.selected === p ? ' sel' : '');
+        n.innerHTML = `<span class="caret"></span><span class="ico"></span><span class="nm"></span>`;
+        n.querySelector('.nm').textContent = p.name;
+        n.querySelector('.ico').style.background = state.selected === p ? '#fff' : p.color;
+        n.onclick = e => { e.stopPropagation(); select(p); };
+        n.ondblclick = () => { const v = prompt('Rename instance', p.name); if (v) { p.name = v; renderTree(); renderProps(); } };
+        kids.appendChild(n);
+      }
+      if (!state.parts.length) {
+        const e = document.createElement('div');
+        e.className = 'node'; e.style.color = '#5d6472';
+        e.textContent = '— empty —';
+        kids.appendChild(e);
+      }
+      tree.appendChild(kids);
+    }
+  }
+}
+$('#treeSearch').oninput = e => { state.filter = e.target.value; renderTree(); };
+$('#btnAddSvc').onclick = () => insert('block');
+
+/* ---------- properties ---------- */
+function field(label, html) {
+  const row = document.createElement('div');
+  row.className = 'row';
+  const l = document.createElement('label');
+  l.textContent = label;
+  row.appendChild(l);
+  const box = document.createElement('div');
+  box.innerHTML = html;
+  row.appendChild(box);
+  return row;
+}
+function numInput(val, on) {
+  const i = document.createElement('input');
+  i.type = 'number'; i.step = '1'; i.value = val;
+  i.onchange = () => on(parseFloat(i.value) || 0);
+  return i;
+}
+function renderProps() {
+  const box = $('#props');
+  box.innerHTML = '';
+  const p = state.selected;
+  if (!p) {
+    box.innerHTML = `<div class="empty"><b>No instance selected</b>Pick something in the viewport or Explorer to edit its properties.</div>`;
+    return;
+  }
+  const head = document.createElement('div');
+  head.className = 'grp';
+  head.textContent = p.cls + ' · ' + p.name;
+  box.appendChild(head);
+
+  const nameRow = field('Name', '');
+  const nameIn = document.createElement('input');
+  nameIn.type = 'text'; nameIn.value = p.name;
+  nameIn.onchange = () => { p.name = nameIn.value || 'Part'; renderTree(); renderProps(); };
+  nameRow.lastChild.appendChild(nameIn);
+  box.appendChild(nameRow);
+
+  box.appendChild(Object.assign(document.createElement('div'), { className: 'grp', textContent: 'Transform' }));
+
+  const posRow = field('Position', '<div class="vec"></div>');
+  const posVec = posRow.querySelector('.vec');
+  p.pos.forEach((v, i) => posVec.appendChild(numInput(v, nv => { snapshot(); p.pos[i] = nv; })));
+  box.appendChild(posRow);
+
+  const sizeRow = field('Size', '<div class="vec"></div>');
+  const sizeVec = sizeRow.querySelector('.vec');
+  p.size.forEach((v, i) => sizeVec.appendChild(numInput(v, nv => { snapshot(); p.size[i] = Math.max(0.05, nv); })));
+  box.appendChild(sizeRow);
+
+  const rotRow = field('Rotation', '<div class="vec"></div>');
+  const rotVec = rotRow.querySelector('.vec');
+  p.rot.forEach((v, i) => rotVec.appendChild(numInput(v, nv => { snapshot(); p.rot[i] = nv; })));
+  box.appendChild(rotRow);
+
+  box.appendChild(Object.assign(document.createElement('div'), { className: 'grp', textContent: 'Appearance' }));
+
+  const colorRow = field('Color', '');
+  const ci = document.createElement('input');
+  ci.type = 'color'; ci.value = p.color;
+  ci.oninput = () => { p.color = ci.value; renderTree(); };
+  colorRow.lastChild.appendChild(ci);
+  box.appendChild(colorRow);
+
+  const matRow = field('Material', '');
+  const sel = document.createElement('select');
+  ['SmoothPlastic', 'Plastic', 'Neon', 'Metal', 'Wood', 'Grass', 'Brick'].forEach(m => {
+    const o = document.createElement('option'); o.textContent = m; o.selected = m === p.material; sel.appendChild(o);
+  });
+  sel.onchange = () => p.material = sel.value;
+  matRow.lastChild.appendChild(sel);
+  box.appendChild(matRow);
+
+  const trRow = field('Transparency', '');
+  const tr = document.createElement('input');
+  tr.type = 'range'; tr.min = 0; tr.max = 1; tr.step = 0.05; tr.value = p.transparency;
+  tr.oninput = () => p.transparency = parseFloat(tr.value);
+  trRow.lastChild.appendChild(tr);
+  box.appendChild(trRow);
+
+  box.appendChild(Object.assign(document.createElement('div'), { className: 'grp', textContent: 'Behaviour' }));
+
+  for (const [label, key] of [['Anchored', 'anchored'], ['CanCollide', 'canCollide']]) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.innerHTML = `<label>${label}</label>`;
+    const tog = document.createElement('div');
+    tog.className = 'toggle';
+    const sw = document.createElement('div');
+    sw.className = 'sw' + (p[key] ? ' on' : '');
+    sw.onclick = () => { p[key] = !p[key]; sw.classList.toggle('on', p[key]); };
+    tog.appendChild(sw);
+    row.appendChild(tog);
+    box.appendChild(row);
+  }
+}
+function syncProps() {
+  const rows = $$('#props .vec');
+  if (!state.selected || rows.length < 3) return;
+  const vals = [state.selected.pos, state.selected.size, state.selected.rot];
+  rows.forEach((r, i) => $$('input', r).forEach((inp, j) => inp.value = vals[i][j]));
+}
+
+/* ---------- menus ---------- */
+const MENUS = {
+  file: [['New Place', 'Ctrl+N'], ['Open Place…', 'Ctrl+O'], ['—'], ['Save to File', 'Ctrl+S'], ['Publish to Rokori', 'Alt+P'], ['—'], ['Place Settings…', '']],
+  edit: [['Undo', 'Ctrl+Z'], ['Redo', 'Ctrl+Y'], ['—'], ['Cut', 'Ctrl+X'], ['Copy', 'Ctrl+C'], ['Duplicate', 'Ctrl+D'], ['Delete', 'Del'], ['—'], ['Select All', 'Ctrl+A']],
+  view: [['Explorer', ''], ['Properties', ''], ['Output', ''], ['—'], ['Grid', 'Ctrl+G'], ['Wireframe', '']],
+  model: [['Insert Part', ''], ['Insert Spawn', ''], ['Insert Script', ''], ['—'], ['Group', 'Ctrl+G'], ['Ungroup', 'Ctrl+U']],
+  test: [['Play', 'F5'], ['Run', 'F8'], ['Stop', 'Shift+F5'], ['—'], ['Server + Clients', '']],
+  help: [['Studio Docs', ''], ['Keyboard Shortcuts', ''], ['Community Discord', ''], ['—'], ['About Rokori Web', '']]
+};
+$('#menus').addEventListener('click', e => {
+  const btn = e.target.closest('button[data-menu]');
+  if (!btn) return;
+  const id = btn.dataset.menu;
+  const existing = $('.dropdown.on');
+  $$('.menus button').forEach(b => b.classList.remove('open'));
+  if (existing) existing.remove();
+  if (existing && existing.dataset.menu === id) return;
+  const dd = document.createElement('div');
+  dd.className = 'dropdown on';
+  dd.dataset.menu = id;
+  dd.style.left = btn.getBoundingClientRect().left + 'px';
+  MENUS[id].forEach(item => {
+    if (item[0] === '—') return dd.appendChild(document.createElement('hr'));
+    const b = document.createElement('button');
+    b.innerHTML = `<span style="font-family:var(--sans);color:inherit">${item[0]}</span><span>${item[1]}</span>`;
+    b.onclick = () => { dd.remove(); btn.classList.remove('open'); runMenu(item[0]); };
+    dd.appendChild(b);
+  });
+  document.body.appendChild(dd);
+  btn.classList.add('open');
+});
+document.addEventListener('click', e => {
+  if (!e.target.closest('.dropdown') && !e.target.closest('#menus')) {
+    $$('.dropdown.on').forEach(d => d.remove());
+    $$('.menus button').forEach(b => b.classList.remove('open'));
+  }
+});
+function runMenu(label) {
+  switch (label) {
+    case 'Play': case 'Run': return togglePlay();
+    case 'Stop': return state.playing && togglePlay();
+    case 'Undo': return undo();
+    case 'Duplicate': return dupSel();
+    case 'Delete': return delSel();
+    case 'Insert Part': return insert('block');
+    case 'Insert Spawn': return insert('spawn');
+    case 'Save to File': return savePlace();
+    case 'Publish to Rokori': return log('ok', 'Publish: Baseplate.rbxl → rokori.org/places (stub)');
+    case 'Keyboard Shortcuts': return toast('Q/W/E tools · RMB orbit · Shift-drag pan · Ctrl+Z undo');
+    default: log('info', `${label} — not wired in this demo build`);
+  }
+}
+
+/* ---------- play ---------- */
+function togglePlay() {
+  state.playing = !state.playing;
+  $('#btnPlay').classList.toggle('playing', state.playing);
+  $('#btnPlay').textContent = state.playing ? '■ Stop' : '▶ Play';
+  $('#playBadge').classList.toggle('on', state.playing);
+  if (state.playing) {
+    log('ok', 'Play: server started on :53640, 1 client attached');
+    log('info', 'Luau: Baseplate.ServerScriptService.Main → running');
+    log('warn', 'Playtest is simulated in this demo build');
+  } else log('warn', 'Play stopped · 0 errors');
+}
+$('#btnPlay').onclick = togglePlay;
+
+/* ---------- save ---------- */
+function savePlace() {
+  const blob = new Blob([JSON.stringify({ engine: 'rokori', version: 1, parts: state.parts }, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'Baseplate.rbxl.json';
+  a.click();
+  log('ok', 'Saved Baseplate.rbxl.json');
+}
+
+/* ---------- dock tabs + script ---------- */
+$$('.dtab').forEach(t => t.onclick = () => {
+  $$('.dtab').forEach(x => x.classList.remove('on'));
+  $$('.dbody').forEach(x => x.classList.remove('on'));
+  t.classList.add('on');
+  $('#dock' + (t.dataset.dock === 'out' ? 'Out' : 'Code')).classList.add('on');
+});
+$('#btnDebug').onclick = () => {
+  $$('.dtab')[0].click();
+  log('info', 'Debug drawer opened · console attached');
+};
+
+const SRC = `--!strict
+-- ServerScriptService.Main
+local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+
+local STARTING_COINS = 25
+
+Players.PlayerAdded:Connect(function(player)
+  local stats = Instance.new("Folder")
+  stats.Name = "leaderstats"
+  stats.Parent = player
+
+  local coins = Instance.new("IntValue")
+  coins.Name = "Coins"
+  coins.Value = STARTING_COINS
+  coins.Parent = stats
+
+  local ok, err = pcall(function()
+    return RS.RemoteEvents.GrantCoins:InvokeClient(player, STARTING_COINS)
+  end)
+  if not ok then
+    warn(("grant failed for %s: %s"):format(player.Name, err))
+  end
+end)
+
+task.spawn(function()
+  while true do
+    task.wait(30)
+    for _, player in Players:GetPlayers() do
+      local coins = player:FindFirstChild("leaderstats")?.Coins
+      if coins then
+        coins.Value += 1
+      end
+    end
+  end
+end)
+`;
+const ta = $('#codeTa'), hl = $('#codeHl');
+function highlight(src) {
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  let out = '', i = 0;
+  const re = /(--\[\[[\s\S]*?\]\]|--[^\n]*)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\b(local|function|end|if|then|else|elseif|for|while|do|return|break|and|or|not|nil|true|false|in|repeat|until|continue|export|type)\b|\b(\d+(?:\.\d+)?)\b|([A-Za-z_]\w*)(?=\s*\()|(game|script|workspace|task|Instance|warn|print|pcall|require)\b/g;
+  let m;
+  while ((m = re.exec(src))) {
+    out += esc(src.slice(i, m.index));
+    const [full, com, str, kw, num, fn, glob] = m;
+    const cls = com ? 'c' : str ? 's' : kw ? 'k' : num ? 'n' : fn ? 'f' : 'b';
+    out += `<span class="${cls}">${esc(full)}</span>`;
+    i = m.index + full.length;
+  }
+  return out + esc(src.slice(i));
+}
+ta.value = SRC;
+hl.innerHTML = highlight(SRC);
+ta.addEventListener('input', () => { hl.innerHTML = highlight(ta.value); });
+ta.addEventListener('scroll', () => { hl.scrollTop = ta.scrollTop; hl.scrollLeft = ta.scrollLeft; });
+ta.addEventListener('keydown', e => {
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    const s = ta.selectionStart;
+    ta.value = ta.value.slice(0, s) + '  ' + ta.value.slice(ta.selectionEnd);
+    ta.selectionStart = ta.selectionEnd = s + 2;
+    hl.innerHTML = highlight(ta.value);
+  }
+  if (e.ctrlKey && e.key.toLowerCase() === 's') {
+    e.preventDefault();
+    log('ok', 'Script saved · ServerScriptService.Main');
+  }
+});
+
+/* ---------- user + mobile panels ---------- */
+$('#btnUser').onclick = () => {
+  toast('Signed in as rvdev (Rokori account)');
+  log('ok', 'Auth: session restored · rokori.org');
+};
+
+/* ---------- start ---------- */
+resize();
+renderTree();
+renderProps();
+requestAnimationFrame(render);
+log('info', 'Explorer: Workspace (7 children)');
+log('info', 'Toolbox: Creator Store reachable');
+</script>
+</body>
+</html>
